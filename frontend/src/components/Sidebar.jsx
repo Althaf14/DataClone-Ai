@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, ShieldAlert, FileSearch, Users, History, Settings, LogOut, UserCircle } from 'lucide-react';
+import { Home, LayoutDashboard, ShieldAlert, FileSearch, Users, History, Settings, LogOut, UserCircle, Settings2 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -19,13 +19,15 @@ const SidebarItem = ({ icon: Icon, label, to }) => (
 );
 
 const Sidebar = () => {
-    const { logout } = useAuth();
+    const { user, logout } = useAuth();
     const navigate = useNavigate();
 
     const handleLogout = () => {
         logout();
         navigate('/login');
     };
+
+    const isAdmin = user?.role === 'admin';
 
     return (
         <aside className="w-64 h-screen bg-card border-r border-border fixed left-0 top-0 flex flex-col p-4 z-50">
@@ -39,11 +41,24 @@ const Sidebar = () => {
                 </div>
             </div>
 
+            <div className="px-4 mb-2">
+                <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Navigation</p>
+            </div>
             <nav className="flex-1 space-y-2">
-                <SidebarItem icon={LayoutDashboard} label="Dashboard" to="/" />
+                <SidebarItem icon={Home} label="Home" to="/" />
+                <SidebarItem icon={LayoutDashboard} label="Dashboard" to="/dashboard" />
                 <SidebarItem icon={FileSearch} label="Document Analysis" to="/analysis" />
                 <SidebarItem icon={Users} label="Identity Linkage" to="/linkage" />
                 <SidebarItem icon={History} label="Audit Logs" to="/logs" />
+
+                {isAdmin && (
+                    <div className="pt-6 mt-4 border-t border-white/5">
+                        <div className="px-4 mb-2">
+                            <p className="text-[10px] text-primary uppercase tracking-widest font-bold">Administration</p>
+                        </div>
+                        <SidebarItem icon={Settings2} label="Admin Panel" to="/admin" />
+                    </div>
+                )}
             </nav>
 
             <div className="pt-4 mt-4 border-t border-border space-y-2">

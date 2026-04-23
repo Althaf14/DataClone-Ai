@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, ShieldCheck, AlertTriangle, Fingerprint, Activity, Loader2, Camera, X, ZapIcon, RotateCcw, ScanLine } from 'lucide-react';
+import { Upload, ShieldCheck, AlertTriangle, Fingerprint, Activity, Loader2, Camera, X, ZapIcon, RotateCcw, ScanLine, Trash2, ExternalLink } from 'lucide-react';
 import { documentService } from '../services/api';
+import { ConfirmModal, AlertModal } from '../components/Modal';
 
 const StatCard = ({ icon: Icon, label, value, trend, color, loading }) => (
     <div className="glass-card p-6 flex items-start gap-4">
@@ -56,6 +57,7 @@ const Dashboard = () => {
     const [recentScans, setRecentScans] = useState([]);
     const [statsLoading, setStatsLoading] = useState(true);
     const [scansLoading, setScansLoading] = useState(true);
+    const [scansLimit, setScansLimit] = useState(5);
     const [cameraOpen, setCameraOpen] = useState(false);
     const [cameraError, setCameraError] = useState(null);
     const [captured, setCaptured] = useState(null); // base64 preview
@@ -64,6 +66,15 @@ const Dashboard = () => {
     const canvasRef = useRef(null);
     const streamRef = useRef(null);
     const navigate = useNavigate();
+
+    // ── Modal state ───────────────────────────────────────────────────────────
+    const [confirmModal, setConfirmModal] = useState({ open: false, id: null, filename: '' });
+    const [alertModal, setAlertModal] = useState({ open: false, title: '', message: '', variant: 'danger' });
+
+    const showAlert = (title, message, variant = 'danger') => {
+        setAlertModal({ open: true, title, message, variant });
+    };
+
     // ── Camera helpers ────────────────────────────────────────────────────────
     const openCamera = useCallback(() => {
         setCameraError(null);
@@ -165,18 +176,18 @@ const Dashboard = () => {
                     }
                 });
             } else {
-                alert(`Analysis failed: ${detail?.message || err.message}`);
+                showAlert('Analysis Failed', detail?.message || err.message);
             }
         } finally {
             setUploading(false);
         }
     }, [capturedBlob, closeCamera, navigate]);
 
-    const fetchData = async () => {
+    const fetchData = async (limit = scansLimit) => {
         try {
             const [statsData, scansData] = await Promise.all([
                 documentService.getStats(),
-                documentService.getRecentScans(5),
+                documentService.getRecentScans(limit),
             ]);
             setStats(statsData);
             setRecentScans(scansData);
@@ -188,9 +199,32 @@ const Dashboard = () => {
         }
     };
 
+    const loadMoreScans = () => {
+        const newLimit = scansLimit + 5;
+        setScansLimit(newLimit);
+        fetchData(newLimit);
+    };
+
     useEffect(() => {
         fetchData();
     }, []);
+
+    const handleDelete = async (e, id, filename) => {
+        e.stopPropagation();
+        setConfirmModal({ open: true, id, filename });
+    };
+
+    const executeDelete = async () => {
+        const { id } = confirmModal;
+        setConfirmModal({ open: false, id: null, filename: '' });
+        try {
+            await documentService.deleteDocument(id);
+            fetchData();
+        } catch (err) {
+            console.error("Delete failed:", err);
+            showAlert('Deletion Failed', 'Could not delete the record. Please try again.');
+        }
+    };
 
     const handleFileUpload = async (e) => {
         const file = e.target.files[0];
@@ -218,7 +252,7 @@ const Dashboard = () => {
                 });
             } else {
                 console.error('Upload failed:', err);
-                alert(`Upload failed: ${detail?.message || detail || err.message}`);
+                showAlert('Upload Failed', detail?.message || detail || err.message);
             }
         } finally {
             setUploading(false);
@@ -321,7 +355,8 @@ const Dashboard = () => {
                                 recentScans.map((scan) => (
                                     <div
                                         key={scan.id}
-                                        className="flex items-center justify-between p-4 rounded-lg bg-white/5 hover:bg-white/10 transition-all cursor-pointer"
+                                        onClick={() => navigate(`/analysis?id=${scan.id}`)}
+                                        className="flex items-center justify-between p-4 rounded-lg bg-white/5 hover:bg-white/10 transition-all cursor-pointer group"
                                     >
                                         <div className="flex items-center gap-4">
                                             <div className={`w-2 h-2 rounded-full flex-shrink-0 ${scan.risk_level === 'critical' || scan.risk_level === 'high'
@@ -329,26 +364,53 @@ const Dashboard = () => {
                                                 : 'bg-secondary'
                                                 }`} />
                                             <div>
-                                                <p className="font-medium truncate max-w-[200px]">{scan.filename}</p>
+                                                <p className="font-medium truncate max-w-[180px]">{scan.filename}</p>
                                                 <p className="text-xs text-gray-500">
                                                     {scan.document_type !== 'unknown' ? scan.document_type : 'Document'} · {timeAgo(scan.upload_date)}
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="text-right flex-shrink-0">
-                                            <p className={`text-sm font-bold ${getRiskColor(scan.risk_level)}`}>
-                                                {getRiskLabel(scan.risk_level)}
-                                            </p>
-                                            {scan.confidence_score != null && (
-                                                <p className="text-[10px] text-gray-500">
-                                                    {(scan.confidence_score * 100).toFixed(1)}% Confidence
+                                        <div className="flex items-center gap-4">
+                                            <div className="text-right">
+                                                <p className={`text-sm font-bold ${getRiskColor(scan.risk_level)}`}>
+                                                    {getRiskLabel(scan.risk_level)}
                                                 </p>
-                                            )}
+                                                {scan.confidence_score != null && (
+                                                    <p className="text-[10px] text-gray-500">
+                                                        {(scan.confidence_score * 100).toFixed(1)}% Confidence
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <button 
+                                                onClick={(e) => handleDelete(e, scan.id, scan.filename)}
+                                                className="p-2 rounded-lg bg-danger/10 text-danger opacity-0 group-hover:opacity-100 transition-all hover:bg-danger hover:text-white"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
                                         </div>
                                     </div>
                                 ))
                             )}
                         </div>
+
+                        {recentScans.length > 0 && !scansLoading && (
+                            <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between">
+                                <button 
+                                    onClick={loadMoreScans}
+                                    className="text-xs font-bold text-gray-500 uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-2"
+                                >
+                                    <ScanLine className="w-3 h-3" />
+                                    Load More
+                                </button>
+                                <button 
+                                    onClick={() => navigate('/logs')}
+                                    className="text-xs font-bold text-primary/60 uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-2"
+                                >
+                                    View All Logs
+                                    <ExternalLink className="w-3 h-3" />
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -525,6 +587,25 @@ const Dashboard = () => {
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            {/* Custom Modals */}
+            <ConfirmModal
+                open={confirmModal.open}
+                title="Delete Forensic Record"
+                message={<>Are you sure you want to permanently delete <span className="text-white font-semibold">"{confirmModal.filename}"</span> and its analysis data? This action cannot be undone.</>}
+                confirmText="Delete"
+                cancelText="Keep"
+                variant="danger"
+                onConfirm={executeDelete}
+                onCancel={() => setConfirmModal({ open: false, id: null, filename: '' })}
+            />
+            <AlertModal
+                open={alertModal.open}
+                title={alertModal.title}
+                message={alertModal.message}
+                variant={alertModal.variant}
+                onClose={() => setAlertModal({ ...alertModal, open: false })}
+            />
         </>
     );
 };

@@ -3,8 +3,9 @@ from sqlalchemy.orm import Session
 from models import Identity, Document
 
 class IdentityLinker:
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, user_id: int):
         self.db = db
+        self.user_id = user_id
 
     @staticmethod
     def hash_file(file_path: str) -> str:
@@ -22,8 +23,8 @@ class IdentityLinker:
         """
         Detect duplicate documents via:
         1. File hash (exact same image uploaded again)
-        2. Exact ID number match in OCR data of previous documents
-        3. Name + DOB combo match across previous documents
+        2. Exact Identifier match (ID number, Invoice number, Serial number, etc.)
+        3. Subject/Name + Date combo match
         """
         duplicates = []
         seen_doc_ids = set()
@@ -39,6 +40,7 @@ class IdentityLinker:
                     .filter(
                         Document.file_hash == file_hash,
                         Document.status == "completed",
+                        Document.user_id == self.user_id,
                     )
                     .all()
                 )
@@ -52,26 +54,33 @@ class IdentityLinker:
                             "uploaded_at": str(doc.upload_date),
                         })
 
-        # ── 2. ID number match across completed documents ───────────────────
-        id_number = new_identity_data.get("id_number")
-        if id_number:
-            # Check Identity table
+        # ── 2. Identifier match across completed documents ───────────────────
+        identifier = new_identity_data.get("id_number")
+        if identifier:
+            # Check Identity table (Personal IDs)
             existing_identity = (
                 self.db.query(Identity)
-                .filter(Identity.id_number == id_number)
+                .filter(
+                    Identity.id_number == identifier,
+                    Identity.user_id == self.user_id
+                )
                 .first()
             )
             if existing_identity:
                 duplicates.append({
                     "identity_id": existing_identity.id,
-                    "reason": f"Exact ID number match: {id_number}",
+                    "reason": f"Exact Identifier match: {identifier}",
                     "confidence": 1.0,
                 })
 
             # Check OCR data of previous documents
             all_docs = (
                 self.db.query(Document)
-                .filter(Document.status == "completed", Document.ocr_data.isnot(None))
+                .filter(
+                    Document.status == "completed", 
+                    Document.ocr_data.isnot(None),
+                    Document.user_id == self.user_id
+                )
                 .all()
             )
             for doc in all_docs:
@@ -80,24 +89,29 @@ class IdentityLinker:
                 try:
                     ocr = doc.ocr_data or {}
                     fields = ocr.get("fields", {})
-                    if fields.get("id_number") == id_number:
+                    if fields.get("id_number") == identifier:
                         seen_doc_ids.add(doc.id)
                         duplicates.append({
                             "document_id": doc.id,
-                            "reason": f"Same ID number ({id_number}) found in a previous scan",
+                            "reason": f"Same Identifier ({identifier}) found in a previous scan",
                             "confidence": 0.95,
                             "uploaded_at": str(doc.upload_date),
                         })
                 except Exception:
                     pass
 
-        # ── 3. Name + DOB combo match ───────────────────────────────────────
-        names = new_identity_data.get("detected_names", [])
-        dob = new_identity_data.get("date_of_birth")
-        if names and dob:
+        # ── 3. Subject/Name + Date combo match ──────────────────────────────
+        names = new_identity_data.get("detected_names", []) or [new_identity_data.get("name")]
+        names = [n for n in names if n]
+        date_val = new_identity_data.get("date") or new_identity_data.get("date_of_birth")
+        if names and date_val:
             all_docs = (
                 self.db.query(Document)
-                .filter(Document.status == "completed", Document.ocr_data.isnot(None))
+                .filter(
+                    Document.status == "completed", 
+                    Document.ocr_data.isnot(None),
+                    Document.user_id == self.user_id
+                )
                 .all()
             )
             for doc in all_docs:
@@ -106,9 +120,9 @@ class IdentityLinker:
                 try:
                     ocr = doc.ocr_data or {}
                     fields = ocr.get("fields", {})
-                    prev_names = set(fields.get("detected_names", []))
-                    prev_dob = fields.get("date_of_birth")
-                    if prev_dob == dob and prev_names & set(names):
+                    prev_names = set(fields.get("detected_names", []) or [fields.get("name")])
+                    prev_date = fields.get("date") or fields.get("date_of_birth")
+                    if prev_date == date_val and prev_names & set(names):
                         seen_doc_ids.add(doc.id)
                         duplicates.append({
                             "document_id": doc.id,
@@ -139,7 +153,10 @@ class IdentityLinker:
         """
         docs = (
             self.db.query(Document)
-            .filter(Document.status == "completed")
+            .filter(
+                Document.status == "completed",
+                Document.user_id == self.user_id
+            )
             .all()
         )
 
@@ -168,12 +185,12 @@ class IdentityLinker:
                 if d.file_hash not in by_hash: by_hash[d.file_hash] = []
                 by_hash[d.file_hash].append(d.id)
 
-            # Key: Name + DOB
-            names = fields.get("detected_names", [])
-            dob = fields.get("date_of_birth")
-            if names and dob:
-                # Use first name for simplicity in grouping, can be robustified
-                key = (names[0].upper(), dob) 
+            # Key: Name/Subject + Date
+            names = fields.get("detected_names", []) or [fields.get("name")]
+            doc_date = fields.get("date") or fields.get("date_of_birth")
+            if names and names[0] and doc_date:
+                # Use first name/subject for simplicity in grouping
+                key = (names[0].upper(), doc_date) 
                 if key not in by_name_dob: by_name_dob[key] = []
                 by_name_dob[key].append(d.id)
 
@@ -223,17 +240,17 @@ class IdentityLinker:
             # Get docs for this component
             comp_docs = [d for d in docs if d.id in comp]
             
-            # Determine "primary" name for the group
-            primary_name = "Unknown Identity"
+            # Determine "primary" name/subject for the group
+            primary_name = "Unknown Document"
             primary_id = "N/A"
             for d in comp_docs:
                 ocr = d.ocr_data or {}
                 fields = ocr.get("fields", {})
-                if fields.get("detected_names"):
-                    primary_name = fields.get("detected_names")[0]
+                if fields.get("name") or fields.get("detected_names"):
+                    primary_name = fields.get("name") or fields.get("detected_names")[0]
                 if fields.get("id_number"):
                     primary_id = fields.get("id_number")
-                if primary_name != "Unknown Identity": break
+                if primary_name != "Unknown Document": break
             
             group_data = {
                 "group_id": idx,

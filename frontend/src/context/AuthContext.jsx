@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import api from '../services/api';
 
 const API = 'http://localhost:8000';
 const AuthContext = createContext(null);
@@ -21,9 +22,7 @@ export const AuthProvider = ({ children }) => {
             const saved = localStorage.getItem('dc_token');
             if (!saved) { setLoading(false); return; }
             try {
-                const res = await axios.get(`${API}/auth/me`, {
-                    headers: { Authorization: `Bearer ${saved}` }
-                });
+                const res = await api.get('/auth/me');
                 setUser(res.data);
                 setToken(saved);
             } catch {
@@ -40,7 +39,7 @@ export const AuthProvider = ({ children }) => {
         const form = new URLSearchParams();
         form.append('username', username);
         form.append('password', password);
-        const res = await axios.post(`${API}/auth/login`, form, {
+        const res = await api.post('/auth/login', form, {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
         });
         const { access_token, user: userData } = res.data;
@@ -50,8 +49,8 @@ export const AuthProvider = ({ children }) => {
         return userData;
     }, []);
 
-    const register = useCallback(async (username, password, full_name, email) => {
-        const res = await axios.post(`${API}/auth/register`, { username, password, full_name, email });
+    const register = useCallback(async (username, password, full_name, email, contact) => {
+        const res = await api.post('/auth/register', { username, password, full_name, email, contact });
         const { access_token, user: userData } = res.data;
         localStorage.setItem('dc_token', access_token);
         setToken(access_token);
@@ -66,34 +65,22 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     const updateProfile = useCallback(async (data) => {
-        const saved = localStorage.getItem('dc_token');
-        const res = await axios.put(`${API}/auth/me`, data, {
-            headers: { Authorization: `Bearer ${saved}` }
-        });
+        const res = await api.put('/auth/me', data);
         setUser(res.data);
         return res.data;
     }, []);
 
     const changePassword = useCallback(async (current_password, new_password) => {
-        const saved = localStorage.getItem('dc_token');
-        await axios.post(`${API}/auth/change-password`, { current_password, new_password }, {
-            headers: { Authorization: `Bearer ${saved}` }
-        });
+        await api.post('/auth/change-password', { current_password, new_password });
     }, []);
 
     const getUserStats = useCallback(async () => {
-        const saved = localStorage.getItem('dc_token');
-        const res = await axios.get(`${API}/auth/user-stats`, {
-            headers: { Authorization: `Bearer ${saved}` }
-        });
+        const res = await api.get('/auth/user-stats');
         return res.data;
     }, []);
 
     const getRecentScans = useCallback(async (limit = 5) => {
-        const saved = localStorage.getItem('dc_token');
-        const res = await axios.get(`${API}/recent-scans?limit=${limit}`, {
-            headers: { Authorization: `Bearer ${saved}` }
-        });
+        const res = await api.get(`/recent-scans?limit=${limit}`);
         return res.data;
     }, []);
 

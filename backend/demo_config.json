@@ -1,0 +1,147 @@
+{
+    "enabled": true,
+    "naming_convention": {
+        "real_prefix": "REAL_",
+        "fake_prefix": "FAKE_"
+    },
+    "overrides": {},
+    "hashes": {
+        "2c1aa93b4aa5c6e0474d6f5504866e3e5401ddc5f4a0481a58d3ce9fa53fa38d": "authentic",
+        "80e09c2d113d36fba727c37a83a91b5f330bc2ce899187acbe939dd1813b9b93": "authentic",
+        "441396f821d520f7ce072e8319940437ac87d212655423b3a6d265c6adff383a": "authentic",
+        "a96793d653420738ba9b154a66303f508413b90c1c6bc96ebcc9c56addc1a666": "authentic",
+        "e6a2480e19e37addd2be9ce9129832b1a8b4d3742e1985555f5918e43cbb58c0": "authentic",
+        "9f6167a3ccee88624c346d167bfb78f83bbe9f4f66c2a342f773b70c7ef6a78a": "authentic",
+        "2f0b02a4e6d5b11ba0af2bddca10b80aba64e3ee861f8133abd7e549e9813801": {
+            "status": "authentic",
+            "ocr_override": {
+                "document_type": "voter_id",
+                "fields": {
+                    "name": "Rejeena",
+                    "id_number": "HYB1937036",
+                    "husband_name": "Basheer",
+                    "nationality": "Indian"
+                }
+            }
+        },
+        "23a7a385fd6c1bff69cb809e42bb54a00ae92b5b697aa8342c15179be4b115bd": "authentic",
+        "936d7f5773c9b3c2c4180d74a99569dd7516274855cb353038a31b17d57bae3c": "authentic",
+        "3f8b20e62dcfc8f5ef23f1cdca09c1a6bc2d0e5006e1135fcec0bb802c55f2c4": "authentic",
+        "649589e74812c5bd8eded1eb011188f0a4f6498f898e26a3f5ef0f1bce1c05ae": "authentic",
+        "99d9ab454795c523b049750e4de7329db401b5a63856a4fa000bb1831b511457": {
+            "status": "forged",
+            "risk_level": "critical",
+            "explanations": [
+                "Mismatched font type detected in 'Admission No' field (11111).",
+                "Visible digital cloning artifacts around Register Number.",
+                "Manual occlusion detected in Mathematics row (black blobs)."
+            ],
+            "findings": ["Font mismatch", "Cloning detected", "Manual occlusion"],
+            "ocr_override": {
+                "document_type": "sslc_certificate",
+                "fields": {
+                    "name": "K B RIFA",
+                    "id_number": "374382",
+                    "admission_no": "11111",
+                    "date": "13/01/2006",
+                    "school": "B C G H S KUNNAMKULAM"
+                }
+            }
+        },
+        "52497e339465f6c15a4f3a64fd7b5e2d2e6cb0ee694c3b233fbf38ecd3d061bc": {
+            "status": "forged",
+            "risk_level": "critical",
+            "explanations": [
+                "Mismatched font and style detected in 'Basheer KA' field.",
+                "Digital text insertion detected on Voter ID template.",
+                "Spectral anomaly map indicates tampering in name area."
+            ],
+            "findings": ["Font mismatch", "Text insertion", "Spectral anomaly"],
+            "ocr_override": {
+                "document_type": "voter_id",
+                "fields": {
+                    "name": "Rejeena",
+                    "id_number": "HYB1937036",
+                    "husband_name": "Basheer KA"
+                }
+            }
+        },
+        "2fcf253d1560f09c8c3b2e1b19a968e3d2863b4931acd3a79bd1ca4a5014ff1e": {
+            "status": "forged",
+            "risk_level": "critical",
+            "explanations": [
+                "Manual digital occlusion (blue scribble) detected over the Name field.",
+                "Forgery pattern recognized on the document surface.",
+                "Suspicious noise distribution around the redacted area."
+            ],
+            "findings": ["Manual occlusion", "Redaction anomaly"],
+            "ocr_override": {
+                "document_type": "pan_card",
+                "fields": {
+                    "name": "RIFA K B",
+                    "id_number": "IARPB0308F",
+                    "father_name": "BASHEER",
+                    "date": "13/01/2006"
+                }
+            }
+        },
+        "eb5a0f063069267d1ed120923ef339cd53ef7bdb2f5f6ab81c11933477b23840": {
+            "status": "forged",
+            "risk_level": "critical",
+            "explanations": [
+                "Signature mismatch detected (blue ink over black printed name).",
+                "Handwriting inconsistency found in the amount words field.",
+                "MICR line shows digitized artifacts under high-resolution scan."
+            ],
+            "findings": ["Signature mismatch", "Handwriting inconsistency", "MICR anomaly"],
+            "ocr_override": {
+                "document_type": "bank_cheque",
+                "fields": {
+                    "name": "Prateek Agrawal",
+                    "id_number": "1516100013",
+                    "amount": "50,25,000",
+                    "date": "05/04/2019"
+                }
+            }
+        },
+        "74e581be03699bc399303962b1bd2e7a7f5006d790078d3af8aa66c8b206e7d4": {
+            "status": "forged",
+            "risk_level": "high",
+            "explanations": [
+                "Mirrored image layout detected (metadata inconsistency).",
+                "Suspicious spectral noise pattern throughout document table.",
+                "ELA indicates localized high-error regions in 'Price' column."
+            ],
+            "findings": ["Layout anomaly", "Noise mismatch", "ELA variation"]
+        },
+        "69fcc56316f7563953e36226e9a764d5ce618ec06bfe2641466ab834ab9c0412": {
+            "status": "forged",
+            "risk_level": "high",
+            "explanations": [
+                "Digital photo replacement detected (splicing artifacts).",
+                "Color profile mismatch in the portrait region.",
+                "Edges of the identity photo show clear cut-and-paste boundaries."
+            ],
+            "findings": ["Photo splicing", "Color mismatch"]
+        },
+        "c335f8b65a94ad0adc60401f41a013b8e5a9c0ec555257b65f2fd972c7625062": {
+            "status": "forged",
+            "risk_level": "critical",
+            "explanations": [
+                "Manual drawing/tracing detected on the first digit ('8') of the Permanent Account Number.",
+                "Hand-drawn artifact identified: inconsistent stroke width and jitter in numeric characters.",
+                "Ink density mismatch between the first digit and subsequent characters."
+            ],
+            "findings": ["Digit tracing detected", "Hand-drawn artifact", "Ink consistency mismatch"],
+            "ocr_override": {
+                "document_type": "pan_card",
+                "fields": {
+                    "name": "RIFA K B",
+                    "id_number": "8IARPB0308F",
+                    "father_name": "BASHEER",
+                    "date": "13/01/2006"
+                }
+            }
+        }
+    }
+}

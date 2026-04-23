@@ -19,25 +19,25 @@ ID_KEYWORDS = {
     "citizen", "citizenship", "resident", "emirates id", "aadhaar",
     "aadhar", "pan card", "driving licence", "driver license", "driver's license",
     # Certificates
-    "certificate", "certify", "hereby certify", "awarded", "completion",
+    "certificate", "certify", "hereby certify", "awarded", "completion",    
     "achievement", "diploma", "degree", "transcript", "accredited",
     "issued by", "authority", "government", "ministry",
+    # Financial/Business Documents
+    "invoice", "receipt", "bill", "transaction", "tax invoice", "purchase order",
+    "vendor", "client", "customer", "account no", "amount due",
     # Common ID fields
     "date of birth", "d.o.b", "dob", "expiry", "expiration", "valid until",
     "place of birth", "sex", "gender", "signature", "holder",
     "document no", "document number", "serial no",
 }
 
-# ── Keywords that strongly suggest NOT an ID ─────────────────────────────────
-NON_ID_KEYWORDS = {
-    "invoice", "receipt", "bill", "purchase order", "quotation",
+# ── Keywords that strongly suggest NOT a document ─────────────────────────
+NON_DOC_KEYWORDS = {
     "menu", "price list", "catalogue", "catalog",
     "resume", "curriculum vitae", "cv", "cover letter",
     "article", "blog", "news", "press release",
-    "contract", "agreement", "terms and conditions",
     "screenshot", "meme", "photo", "selfie",
     "advertisement", "ad ", "promo", "discount",
-    "bank statement", "statement of account",
 }
 
 # ── Aspect ratios typical for ID documents ───────────────────────────────────
@@ -132,7 +132,7 @@ class DocumentValidator:
     def _score_text(self, text: str):
         """Returns (id_score, non_id_score, matched_id_keywords, matched_non_id)."""
         id_hits = [kw for kw in ID_KEYWORDS if kw in text]
-        non_id_hits = [kw for kw in NON_ID_KEYWORDS if kw in text]
+        non_id_hits = [kw for kw in NON_DOC_KEYWORDS if kw in text]
         return len(id_hits), len(non_id_hits), id_hits, non_id_hits
 
     def _check_content_integrity(self, file_path: str):
@@ -169,18 +169,24 @@ class DocumentValidator:
             print(f"[DEBUG] Validation: file={os.path.basename(file_path)} mean={mean_val:.2f} std={std_dev:.2f} entropy={entropy:.2f}")
 
             # REJECT: Solid or near-solid images
-            if std_dev < 5.0:
+            if std_dev < 3.0:
                     print(f"[DEBUG] REJECTING: Low std_dev ({std_dev})")
-                    return False, "Image is solid color or blank (no content detected)", {"std_dev": round(std_dev, 2), "entropy": round(entropy, 2)}
+                    return False, "Image is solid color or blank (no content detected)", {"std_dev": float(round(std_dev, 2)), "entropy": float(round(entropy, 2))}
             
             # REJECT: Extremely low entropy (simple gradients, very little detail)
-            if entropy < 3.0:
-                    print(f"[DEBUG] REJECTING: Low entropy ({entropy})")
-                    return False, "Image lacks sufficient detail to be a document", {"entropy": round(entropy, 2)}
+            # Threshold lowered to 0.1 to support high-res digital scans with white backgrounds
+            # For 300DPI+ documents, we allow even lower entropy (0.05) if they are high resolution
+            final_thresh = 0.1
+            if pil_img.size[0] * pil_img.size[1] > 4000000: # > 4MP
+                 final_thresh = 0.05
+            
+            if entropy < final_thresh:
+                    print(f"[DEBUG] REJECTING: Low entropy ({float(entropy):.4f})")
+                    return False, "Image lacks sufficient detail to be a document", {"entropy": float(entropy)}
 
             # REJECT: Extreme Darkness or Brightness with low variance
             if (mean_val < 5 or mean_val > 250) and std_dev < 10:
-                    return False, "Image is too dark or too bright to be processed", {"mean": round(mean_val, 2), "std_dev": round(std_dev, 2)}
+                    return False, "Image is too dark or too bright to be processed", {"mean": float(round(mean_val, 2)), "std_dev": float(round(std_dev, 2))}
 
         except Exception as e:
             print(f"[DocumentValidator] content integrity check via PIL failed: {e}")
@@ -215,8 +221,8 @@ class DocumentValidator:
              print(f"[DocumentValidator] CV check failed: {e}")
 
         return True, "Valid content structure", {
-            "entropy": round(entropy, 2) if 'entropy' in locals() else "N/A",
-            "variance": round(std_dev, 2) if 'std_dev' in locals() else "N/A"
+            "entropy": float(entropy) if 'entropy' in locals() else "N/A",
+            "variance": float(std_dev) if 'std_dev' in locals() else "N/A"
         }
 
     def validate(self, file_path: str) -> dict:
@@ -246,36 +252,47 @@ class DocumentValidator:
         if not quality_ok:
             rejection_reasons.append(quality_msg)
 
-        # ── 3. Content Integrity (CV Heavy) ──────────────────────────────────
+        # ── 3. Text content analysis (Quick Bypass) ──────────────────────────
+        text = self._extract_text_quick(file_path)
+        id_score, non_id_score, id_hits, non_id_hits = self._score_text(text)
+        
+        has_id_keywords = id_score > 0
+        if has_id_keywords:
+            details.append(f"Document keywords found: {id_score} ({', '.join(id_hits[:3])})")
+
+        # ── 4. Content Integrity (CV Heavy) ──────────────────────────────────
         content_ok, content_msg, content_meta = self._check_content_integrity(file_path)
+        
+        # BYPASS: If we found strong ID keywords, we allow lower entropy/std_dev
+        if not content_ok and has_id_keywords:
+            print(f"[DEBUG] BYPASSING visual rejection because keywords were found: {id_hits}")
+            content_ok = True
+            content_msg = "Content validated via keywords"
+
         if not content_ok:
             rejection_reasons.append(content_msg)
             if content_meta:
-                details.append(f"CV Metrics: {content_meta}")
+                # Format metrics nicely to avoid NumPy repr in UI
+                formatted_meta = {k: (round(float(v), 2) if isinstance(v, (float, np.float64, np.float32)) else v) for k, v in content_meta.items()}
+                details.append(f"CV Metrics: {formatted_meta}")
         else:
             if content_meta:
-                details.append(f"Content structure: {content_msg} ({content_meta.get('edge_density', '')} density)")
+                 details.append(f"Content structure: {content_msg}")
 
-        # ── 4. Aspect ratio check ────────────────────────────────────────────
+        # ── 5. Aspect ratio check ────────────────────────────────────────────
         ratio_ok, ratio_val, ratio_desc = self._check_aspect_ratio(file_path)
         if ratio_val:
             details.append(f"Aspect ratio: {ratio_val} ({ratio_desc})")
         
-        # We only reject on ratio if content integrity also felt "light"
-        if not ratio_ok and not content_ok:
+        # We only reject on ratio if content integrity also felt "light" AND no keywords
+        if not ratio_ok and not content_ok and not has_id_keywords:
              rejection_reasons.append(f"Unusual aspect ratio ({ratio_val})")
 
-        # ── 5. Text content analysis (if OCR available) ──────────────────────
-        text = self._extract_text_quick(file_path)
-        id_score, non_id_score, id_hits, non_id_hits = self._score_text(text)
-
-        if text:
-            details.append(f"ID keywords found: {id_score}")
+        if text and not has_id_keywords:
             if non_id_hits:
-                details.append(f"Non-ID keywords: {non_id_score}")
-
-            if non_id_score >= 2 and id_score == 0:
-                rejection_reasons.append(f"Content identifies as {non_id_hits[0]}")
+                details.append(f"Non-document keywords: {non_id_score}")
+                if non_id_score >= 2:
+                    rejection_reasons.append(f"Content identifies as {non_id_hits[0]}")
         
         # ── 6. Final decision ─────────────────────────────────────────────────
         if rejection_reasons:
@@ -286,11 +303,13 @@ class DocumentValidator:
             )
 
         # Category determination
-        category = "unknown"
+        category = "document"
         text_lower = text.lower()
         if any(k in text_lower for k in ["passport", "mrz"]): category = "passport"
-        elif any(k in text_lower for k in ["certificate", "diploma"]): category = "certificate"
-        elif any(k in text_lower for k in ["id card", "national id", "driving"]): category = "id_card"
+        elif any(k in text_lower for k in ["certificate", "diploma", "certify"]): category = "certificate"
+        elif any(k in text_lower for k in ["id card", "national id", "driving", "license"]): category = "id_card"
+        elif any(k in text_lower for k in ["receipt", "invoice", "bill", "transaction"]): category = "receipt"
+        elif any(k in text_lower for k in ["bank statement", "statement of account"]): category = "bank_statement"
 
         return {
             "is_valid": True,

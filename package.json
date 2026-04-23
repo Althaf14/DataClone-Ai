@@ -1,0 +1,14 @@
+{
+  "name": "dataclone-ai-root",
+  "version": "1.0.0",
+  "description": "Root management for DataClone AI",
+  "scripts": {
+    "start": "run_app.bat",
+    "backend": "cd backend && venv312\\Scripts\\activate && python main.py",
+    "frontend": "cd frontend && npm run dev",
+    "install-all": "npm install --prefix frontend && cd backend && pip install -r requirements.txt"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

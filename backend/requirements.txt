@@ -10,3 +10,7 @@ sqlalchemy
 python-jose[cryptography]
 passlib[bcrypt]
 python-dotenv
+tensorflow
+matplotlib
+moondream
+pymupdf

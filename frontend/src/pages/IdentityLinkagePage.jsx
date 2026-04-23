@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
     Users, Network, AlertTriangle, Search, FileText,
@@ -52,6 +53,7 @@ const IdentityCard = ({ group }) => {
 };
 
 const IdentityLinkagePage = () => {
+    const navigate = useNavigate();
     const [network, setNetwork] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -182,7 +184,11 @@ const IdentityLinkagePage = () => {
                                 </p>
                                 <div className="space-y-2 max-h-40 overflow-y-auto pr-1 custom-scrollbar">
                                     {group.documents.map((doc) => (
-                                        <div key={doc.id} className="flex items-center justify-between p-2.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors border border-transparent hover:border-white/10 group cursor-default">
+                                        <div 
+                                            key={doc.id} 
+                                            onClick={() => navigate(`/analysis?id=${doc.id}`)}
+                                            className="flex items-center justify-between p-2.5 rounded-lg bg-white/5 hover:bg-primary/10 transition-colors border border-transparent hover:border-primary/20 group cursor-pointer"
+                                        >
                                             <div className="flex items-center gap-3 overflow-hidden">
                                                 <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${group.document_count > 1 ? 'bg-orange-400' : 'bg-gray-500'}`} />
                                                 <div className="min-w-0">
@@ -190,9 +196,14 @@ const IdentityLinkagePage = () => {
                                                     <p className="text-[10px] text-gray-600 uppercase font-semibold">{doc.type}</p>
                                                 </div>
                                             </div>
-                                            <span className="text-[10px] text-gray-600 whitespace-nowrap ml-2">
-                                                {doc.upload_date ? new Date(doc.upload_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[10px] text-gray-600 whitespace-nowrap ml-2">
+                                                    {doc.upload_date ? new Date(doc.upload_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}
+                                                </span>
+                                                <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <Search className="w-3 h-3 text-primary" />
+                                                </div>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>

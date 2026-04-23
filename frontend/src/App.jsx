@@ -7,6 +7,10 @@ import AnalysisPage from './pages/AnalysisPage';
 import LoginPage from './pages/LoginPage';
 import ProfilePage from './pages/ProfilePage';
 import IdentityLinkagePage from './pages/IdentityLinkagePage';
+import HomePage from './pages/HomePage';
+import AuditLogPage from './pages/AuditLogPage';
+import SettingsPage from './pages/SettingsPage';
+import AdminPage from './pages/AdminPage';
 import { Loader2 } from 'lucide-react';
 
 // Protected route — redirects to /login if not authenticated
@@ -22,6 +26,14 @@ const ProtectedRoute = ({ children }) => {
   return user ? children : <Navigate to="/login" replace />;
 };
 
+// Admin only route
+const AdminRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="min-h-screen bg-background flex items-center justify-center"><Loader2 className="w-8 h-8 text-primary animate-spin" /></div>;
+  if (!user || user.role !== 'admin') return <Navigate to="/" replace />;
+  return children;
+};
+
 function AppRoutes() {
   return (
     <Routes>
@@ -34,12 +46,21 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Dashboard />} />
+        <Route index element={<HomePage />} />
+        <Route path="dashboard" element={<Dashboard />} />
         <Route path="analysis" element={<AnalysisPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="linkage" element={<IdentityLinkagePage />} />
-        <Route path="logs" element={<div className="p-8 text-center text-gray-500">Audit Logs Module — Coming Soon</div>} />
-        <Route path="settings" element={<div className="p-8 text-center text-gray-500">System Settings — Coming Soon</div>} />
+        <Route path="logs" element={<AuditLogPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route 
+          path="admin" 
+          element={
+            <AdminRoute>
+              <AdminPage />
+            </AdminRoute>
+          } 
+        />
       </Route>
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/" replace />} />
